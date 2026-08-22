@@ -1,6 +1,6 @@
 # Consistency Point Request Evaluator (Astro)
 
-A genomic sequence Evaluator that tests consistency of predictions between forward sequences and their reverse complements. This Evaluator requests point chromatin accessibility predictions for Astro cell type (mus_musculus) and calculates Pearson correlation as a metric of Predictor reliability.
+A genomic sequence Evaluator that tests consistency of predictions between forward sequences and their reverse complements. This Evaluator requests point chromatin accessibility predictions for Astrocyte cell type (mus_musculus) and calculates Pearson correlation as a metric of Predictor reliability.
 
 ## Important Links
 
@@ -68,7 +68,7 @@ Contains:
 **Example output:**
 ```tsv
 Evaluator_name	Description	Predictor_name	Time_stamp	Metric	Value	Prediction_task(s)_data
-Consistency_Point_Request_Astro	Consistency point (Astro)	MyPredictor	20250125-143022.123456	pearson_r	0.945	[{...}]
+Consistency_Point_Request_Astro	Consistency point (Astrocyte)	MyPredictor	20250125-143022.123456	pearson_r	0.945	[{...}]
 ```
 
 ## API Specification
@@ -95,9 +95,9 @@ RESPONSE_FORMAT = "application/json"
   "readout": "point",
   "prediction_tasks": [
     {
-      "name": "consistency_Astro",
+      "name": "consistency_Astrocyte",
       "type": "accessibility",
-      "cell_type": "Astro",
+      "cell_type": "Astrocyte",
       "species": "mus_musculus"
     }
   ],
