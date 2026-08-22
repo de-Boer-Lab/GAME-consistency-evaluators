@@ -1,4 +1,4 @@
-# Consistency Point Request Evaluator (Astro)
+# Consistency Point Request Evaluator (Astrocyte)
 
 A genomic sequence Evaluator that tests consistency of predictions between forward sequences and their reverse complements. This Evaluator requests point chromatin accessibility predictions for Astrocyte cell type (mus_musculus) and calculates Pearson correlation as a metric of Predictor reliability.
 
