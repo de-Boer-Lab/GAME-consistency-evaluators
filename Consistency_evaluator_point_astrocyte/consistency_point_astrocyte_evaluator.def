@@ -2,16 +2,16 @@ Bootstrap: docker
 From: python:3.13-slim
 
 %files
-    ./config.py /Consistency_evaluator_point_Astro/config.py
-    ./data_loader.py /Consistency_evaluator_point_Astro/data_loader.py
-    ./evaluator_content_handler.py /Consistency_evaluator_point_Astro/evaluator_content_handler.py 
-    ./evaluator_metrics_calculator.py /Consistency_evaluator_point_Astro/evaluator_metrics_calculator.py
-    ./consistency_evaluator_RestAPI.py /Consistency_evaluator_point_Astro/consistency_evaluator_RestAPI.py
+    ./config.py /Consistency_evaluator_point_Astrocyte/config.py
+    ./data_loader.py /Consistency_evaluator_point_Astrocyte/data_loader.py
+    ./evaluator_content_handler.py /Consistency_evaluator_point_Astrocyte/evaluator_content_handler.py 
+    ./evaluator_metrics_calculator.py /Consistency_evaluator_point_Astrocyte/evaluator_metrics_calculator.py
+    ./consistency_evaluator_RestAPI.py /Consistency_evaluator_point_Astrocyte/consistency_evaluator_RestAPI.py
 
 %environment
     export APPTAINER_NO_MOUNT="home,tmp,proc,sys,dev"
     export LC_ALL=C
-    export PYTHONPATH="/Consistency_evaluator_point_Astro:$PYTHONPATH"
+    export PYTHONPATH="/Consistency_evaluator_point_Astrocyte:$PYTHONPATH"
     
 %post
     # Install system packages and dependencies
@@ -26,13 +26,13 @@ From: python:3.13-slim
     
     # Set permissions to access all directories
     echo "Setting permissions for directories and script..."
-    chmod -R 755 //Consistency_evaluator_point_Astro/
+    chmod -R 755 //Consistency_evaluator_point_Astrocyte/
 
 %runscript
-    exec python3 /Consistency_evaluator_point_Astro/consistency_evaluator_RestAPI.py "$@"
+    exec python3 /Consistency_evaluator_point_Astrocyte/consistency_evaluator_RestAPI.py "$@"
 
 %startscript
-    exec python3 /Consistency_evaluator_point_Astro/consistency_evaluator_RestAPI.py "$@"
+    exec python3 /Consistency_evaluator_point_Astrocyte/consistency_evaluator_RestAPI.py "$@"
 
 %labels
     Authors "Ishika Luthra, Satyam Priyadarshi"
@@ -52,7 +52,7 @@ From: python:3.13-slim
         apptainer run \
           -B /abs/path/to/evaluator_data:/evaluator_data \
           -B /abs/path/to/predictions:/predictions \
-          consistency_point_astro_evaluator.sif PREDICTOR_HOST PREDICTOR_PORT /predictions
+          consistency_point_astrocyte_evaluator.sif PREDICTOR_HOST PREDICTOR_PORT /predictions
         ```
 
     Arguments:

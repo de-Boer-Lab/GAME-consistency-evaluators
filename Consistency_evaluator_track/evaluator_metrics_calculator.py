@@ -17,7 +17,7 @@ from scipy.stats import pearsonr
 from config import EVALUATOR_NAME
 
 
-def calculate_pearson_r_track(predictions_content: str):
+def calculate_pearson_r_track(predictions_content: dict):
     """
     Mean per-sequence Pearson r between each forward track and its reverse-complement
     partner's track (the RC track is reversed to align position-by-position).
@@ -130,23 +130,36 @@ def calculate_and_save_metrics(saved_predictions_path, output_dir):
         with open(saved_predictions_path, 'r') as f:
             predictions_file_content = json.load(f)
 
-        # Guard the predictor name so a missing key can't AttributeError on .replace().
-        predictor_name_received = predictions_file_content.get("predictor_name") or "UnknownPredictor"
-        predictor_name = predictor_name_received.replace(" ", "_").replace("/", "_")
+        pearson_r = None
+        try:
+            # Guard the predictor name so a missing key can't AttributeError on .replace().
+            predictor_name_received = predictions_file_content.get("predictor_name") or "UnknownPredictor"
+            predictor_name = predictor_name_received.replace(" ", "_").replace("/", "_")
 
+            pearson_r = calculate_pearson_r_track(predictions_file_content)
+
+            # Task metadata without the bulky predictions payload.
+            prediction_task_data_onlyinfo = [
+                {k: v for k, v in predictions_file_content["prediction_tasks"][0].items()
+                 if k != "predictions"}
+            ]
+
+            # None (disqualified / no predictions) -> 'NaN'; 0.0 (ran, zero variance) stays 0.0.
+            value_str = "NaN" if pearson_r is None else str(pearson_r)
+
+        except Exception as e:
+            print(f"An unexpected error occurred during evaluation calculations: {e}", file=sys.stderr)
+            import traceback
+            traceback.print_exc()
+            # Fall through with placeholders so the row below is still written.
+            predictor_name = "UnknownPredictor"
+            prediction_task_data_onlyinfo = []
+            value_str = "NaN"
+
+        # Always write a row, even if the calculation above failed -- otherwise the run
+        # vanishes from the summary CSV with no trace.
         description = "Consistency track (K562)"
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S.%f")
-
-        pearson_r = calculate_pearson_r_track(predictions_file_content)
-
-        # Task metadata without the bulky predictions payload.
-        prediction_task_data_onlyinfo = [
-            {k: v for k, v in predictions_file_content["prediction_tasks"][0].items()
-             if k != "predictions"}
-        ]
-
-        # None (disqualified / no predictions) -> 'NaN'; 0.0 (ran, zero variance) stays 0.0.
-        value_str = "NaN" if pearson_r is None else str(pearson_r)
 
         evaluation_output = pd.DataFrame([{
             'evaluator_name': EVALUATOR_NAME,
@@ -168,6 +181,6 @@ def calculate_and_save_metrics(saved_predictions_path, output_dir):
             print(f"Created new metrics file {summary_filepath}")
 
     except Exception as e:
-        print(f"An unexpected error occurred during evaluation calculations: {e}", file=sys.stderr)
+        print(f"An unexpected error occurred: {e}", file=sys.stderr)
         import traceback
         traceback.print_exc()
