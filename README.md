@@ -1,8 +1,8 @@
 # GAME-consistency-evaluators
 
-To evaluate whether models were internally consistent in their predictions, we created Consistency Evaluators. We randomly sampled 150 ATAC-seq peaks from an iPSC cell line (ENCFF121CAA) and 100kbp sequences at the center of each ATAC-seq peak were extracted. Each of the 150 sequences were mono- and dinucleotide- shuffled using Biasaway, and each of their corresponding reverse complements were included in the Evaluator data for a total of 900 sequences. The final sequences used in these Evaluators are in `evaluator_data/all_consistency_data.csv`
+To evaluate whether models were internally consistent in their predictions, we created Consistency Evaluators. We randomly sampled 150 ATAC-seq peaks from an iPSC cell line (ENCFF121CAA) and extracted the 100 kb sequence centred on each peak. Each of the 150 sequences was mono- and dinucleotide-shuffled using Biasaway, and the reverse complement of every original and shuffled sequence was included, for a total of 900 sequences. The final sequences are in `evaluator_data/all_consistency_data.csv` inside each Evaluator folder (the file is identical in all three).
 
-Using these same set of sequences we designed three Evaluators, two for K562 cell type in Homo sapiens (point and track request) and the third for Astrocyte cell type in Mus musculus (point request). Users can re-build similar Evaluators for any cell type of interes using the code in the corresponding folders. For point requests, the Pearson correlation (r) was calculated between the single predicted values for forward and reverse complement sequence predictions. For track requests, the Evaluator calculates the Pearson correlation between the forward predictions and the reversed reverse complement predictions for each sequence. The final metric is reported as the mean of the correlations across pairs. 
+Using this same set of sequences we designed three Evaluators: two for the K562 cell type in *Homo sapiens* (point and track requests) and a third for the Astrocyte cell type in *Mus musculus* (point request). Users can build similar Evaluators for any cell type of interest using the code in the corresponding folders. For point requests, a single Pearson correlation (r) is calculated across all 450 forward/reverse-complement pairs, between each sequence's predicted value and its reverse complement's. For track requests, a Pearson r is calculated for each pair between the forward track and the reversed reverse-complement track, and the final metric is the mean of these 450 correlations.
 
 ## Important Links
 
@@ -11,7 +11,7 @@ Using these same set of sequences we designed three Evaluators, two for K562 cel
 - Pre-built Evaluator container images: Hugging Face — [Point (K562, homo_sapiens)](https://huggingface.co/datasets/deBoerLab/Consistency_Point_K562_GAME), [Track (K562, homo_sapiens)](https://huggingface.co/datasets/deBoerLab/Consistency_Track__GAME), [Point (Astrocyte, mus_musculus)](https://huggingface.co/datasets/deBoerLab/Consistency_Point_Astro_GAME)
 - List of all [GAME Modules](https://github.com/de-Boer-Lab/GAME_modules)
 
-## Usage: 
+## Usage
 
 Prebuilt containers can be downloaded from Hugging Face (see [Important Links](#important-links) above):
 
@@ -19,8 +19,10 @@ Prebuilt containers can be downloaded from Hugging Face (see [Important Links](#
 apptainer run --containall \
     -B /path/to/evaluator_data:/evaluator_data \
     -B /path/to/predictions:/predictions \
-    consistency_evaluator_{}.sif PREDICTOR_HOST PREDICTOR_PORT /predictions
+    <evaluator>.sif PREDICTOR_HOST PREDICTOR_PORT /predictions
 ```
 
+where `<evaluator>.sif` is `consistency_point_evaluator.sif`, `consistency_point_astrocyte_evaluator.sif` or `consistency_track_evaluator.sif`. `/evaluator_data` must contain `all_consistency_data.csv`, and the third argument is the output path inside the container (the mount target above). See each Evaluator folder's README for details.
+
 ## Development
-These codebases serve as a templates for creating custom evaluators that follow a similar structure. The modular design makes it easy to adapt for different evaluation tasks.
+These codebases serve as templates for creating custom Evaluators that follow a similar structure. The modular design makes them easy to adapt for different evaluation tasks.
