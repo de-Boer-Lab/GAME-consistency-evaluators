@@ -23,23 +23,26 @@ The primary input file containing genomic sequences for consistency evaluation. 
 
 ## File Format
 
-The input file is a **tab-separated values (TSV)** file with the following structure:
+The input file is a **tab-separated values (TSV)** file (despite the `.csv` extension) with the following structure:
 
 ```tsv
-id	seq_name	sequence
-1	chr1:12345-112345	ATCGATCGATCGATCG...
-2	chr1:12345-112345_RC	CGATCGATCGATCGAT...
-3	chr1:12345-112345_mononuc_shuffled	GCTAGCTAGCTAGCTA...
-4	chr1:12345-112345_mononuc_shuffled_RC	TAGCTAGCTAGCTAGC...
+	seq_name	sequence
+0	chr5:132913695-133013695	CCTTCTAAAG...
+...
+150	chr5:132913695-133013695_RC	...CTTTAGAAGG
+...
+300	chr5:132913695-133013695_mononuc_shuffled	...
 ```
+
+Rows are grouped in this order: the 150 original sequences, their 150 reverse complements, the 150 mononucleotide-shuffled sequences, their reverse complements, the 150 dinucleotide-shuffled sequences, and their reverse complements.
 
 ### Column Specifications
 
 | Column | Name | Type | Description |
 |--------|------|------|-------------|
-| 1 | `id` | Integer | Unique identifier for each sequence (used as index) |
+| 1 | *(blank)* | Integer | Row index (0–899), read as the index and not used |
 | 2 | `seq_name` | String | Sequence identifier with genomic coordinates and type |
-| 3 | `sequence` | String | DNA sequence (100,000 bp, A/T/C/G nucleotides) |
+| 3 | `sequence` | String | DNA sequence (100,000 bp; A, C, G, T and N) |
 
 ### Naming Conventions
 
@@ -52,8 +55,8 @@ id	seq_name	sequence
 
 ### Important Requirements
 
-1. **Paired Sequences**: Each forward sequence must have a corresponding reverse complement
-2. **RC Identification**: Reverse complement sequences must include 'RC' in their `seq_name`
+1. **Paired Sequences**: Each forward sequence must have a corresponding reverse complement (an unpaired sequence makes the score `NaN`)
+2. **RC Identification**: A reverse complement's `seq_name` must be its forward sequence's `seq_name` followed by `_RC`
 3. **Tab Separation**: Columns must be separated by tabs, not spaces or commas
 4. **Header Row**: First row must contain column headers
 5. **Sequence Length**: All sequences are 100,000 bp
@@ -76,7 +79,6 @@ Original sequences were extracted from **ENCODE ATAC-seq data** for iPSC cells:
 3. Randomly sample 150 unique peaks
 4. Calculate peak midpoint
 5. Extract 100,000 bp centered on each peak midpoint (±50,000 bp)
-6. Generate reverse complement for each sequence
 
 ### Step 2: Generate Shuffled Controls using Biasaway webserver
 
@@ -95,7 +97,7 @@ Original sequences were extracted from **ENCODE ATAC-seq data** for iPSC cells:
 
 ### Step 3: Combine and Format
 
-All sequences combined into final dataset:
+The reverse complement of every original and shuffled sequence is generated, and all sequences are combined into the final dataset:
 ```
 150 original sequences + 150 RC
 150 mononuc shuffled + 150 RC  
@@ -113,6 +115,8 @@ pip install pandas matplotlib seaborn pyfaidx pysam biopython numpy
 1. ATAC-seq peaks: `ENCFF121CAA.bed`
 2. Reference genome: `hg38.fa` (and index)
 3. BiasAway tool (web or command-line)
+
+All input and output paths in `sequence_design.py` (the BED file, `hg38.fa`, the FASTA files and `all_consistency_data.csv`) are hardcoded and need updating before re-running the script.
 
 ### Generation Steps
 

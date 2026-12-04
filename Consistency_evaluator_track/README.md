@@ -12,9 +12,11 @@ A genomic sequence Evaluator that tests consistency of predictions between forwa
 ## Overview
 
 This evaluator:
-- Sends 100kb Genomic sequences (forward and reverse complement pairs) to Predictors and requests accessibility predictions
-- Calculates Pearson correlation coefficient between forward and reverse complement predictions
+- Sends 900 100 kb sequences to Predictors and requests accessibility track predictions: 150 iPSC ATAC-seq peak sequences, their mono- and dinucleotide-shuffled versions, and the reverse complement of each
+- Calculates a Pearson correlation for each forward/reverse-complement track pair and reports the mean
 - Supports both JSON and MessagePack data formats
+
+The input sequences are the same as for the point (K562) Evaluator; how they were generated is described in [`Consistency_evaluator_point/evaluator_data/README.md`](../Consistency_evaluator_point/evaluator_data/README.md).
 
 To get started with running the pre-built container, download from Hugging Face (see [Important Links](#important-links) above).
 
@@ -22,35 +24,40 @@ To get started with running the pre-built container, download from Hugging Face 
 
 ```bash
 apptainer run --containall \
-  --B /path/to/evaluator_data:/evaluator_data \
-  --B /path/to/output:/predictions \
-  consistency_evaluator_track.sif <predictor_ip> <predictor_port> /predictions
+  -B /path/to/evaluator_data:/evaluator_data \
+  -B /path/to/output:/predictions \
+  consistency_track_evaluator.sif <predictor_ip> <predictor_port> /predictions
 ```
 
 **Example:**
 ```bash
 apptainer run --containall \
-  --B ./evaluator_data:/evaluator_data \
-  --B ./results:/predictions \
-  consistency_evaluator_track.sif 192.168.1.100 8000 /predictions
-  
+  -B ./evaluator_data:/evaluator_data \
+  -B ./results:/predictions \
+  consistency_track_evaluator.sif 192.168.1.100 8000 /predictions
 ```
 
-If you would like to re-build the container, edit corresponding paths in the .def file and build using the command below. Please make sure to follow the directory stucture shown below. 
+`/evaluator_data` must contain `all_consistency_data.csv`; the third argument is the output path inside the container (the mount target above).
 
 ### Container Build
 
+Building is optional: you only need to build if you don't already have `consistency_track_evaluator.sif` or if you have changed the code. Build from inside `Consistency_evaluator_track/`, since the `.def` copies the Python files with `./` paths (the build pulls `python:3.13-slim` and pip packages, so it needs internet access):
+
 ```bash
-# Build the Apptainer container
-apptainer consistency_evaluator_track.sif evaluator.def
+cd Consistency_evaluator_track
+apptainer build consistency_track_evaluator.sif consistency_track_evaluator.def
 ```
+
+`evaluator_data/` is not built into the image; bind it at runtime as shown above.
 
 ## Output Files
 
 The evaluator generates two output files:
 
 ### 1. Raw Predictions JSON
-`<EVALUATOR_NAME>_predictions_summary_from_<PREDICTOR_NAME>.json`
+`<EVALUATOR_NAME>_predictions_from_<PREDICTOR_NAME>.json`
+
+`<EVALUATOR_NAME>` is `Consistency_Track_K562_<build timestamp>` inside the container (from the Apptainer build date) and `Consistency_Track_K562_dev` outside it.
 
 Contains:
 - Predictor name and metadata
@@ -58,18 +65,18 @@ Contains:
 - Raw predictions for each sequence
 
 ### 2. Evaluation Metrics CSV
-`<EVALUATOR_NAME>_predictions_summary_from_<PREDICTOR_NAME>.csv`
+`evaluation_summary_<EVALUATOR_NAME>.csv` (tab-separated; one row is appended per run)
 
 Contains:
 - Evaluator name and description
 - Predictor name and timestamp
-- Pearson correlation coefficient (r)
+- Mean Pearson correlation coefficient (r) across forward/RC pairs
 - Prediction task metadata
 
 **Example output:**
 ```tsv
-Evaluator_name	Description	Predictor_name	Time_stamp	Metric	Value	Prediction_task(s)_data
-Consistency_Track_Request_K562	Consistency track (K562)	MyPredictor	20250125-143022.123456	pearson_r	0.945	[{...}]
+evaluator_name	description	predictor_name	time_stamp	metric	value	prediction_task(s)_data
+Consistency_Track_K562_20261031-000837_EDT	Consistency track (K562)	MyPredictor	20261031-182735.845095	pearson_r	0.945	[{...}]
 ```
 
 ## API Specification
@@ -86,8 +93,7 @@ Returns supported request and response formats.
 ```
 POST /predict
 REQUEST_FORMAT = "application/json"
-
-RESPONSE_FORMAT = "application/msgpack"
+RESPONSE_FORMAT = "application/msgpack"   (falls back to JSON if the Predictor does not support msgpack)
 ```
 
 **Request Body:**
@@ -103,31 +109,48 @@ RESPONSE_FORMAT = "application/msgpack"
     }
   ],
   "sequences": {
-    "seq_forward": "ATCGATCG...",
-    "seq_RC": "CGATCGAT..."
+    "chr5:132913695-133013695": "CCTTCTAAAG...",
+    "chr5:132913695-133013695_RC": "...CTTTAGAAGG",
+    ...
   }
 }
 ```
+
+All 900 sequences (100,000 bp each) are sent in one request. Reverse-complement sequences share the forward sequence's ID plus an `_RC` suffix, and the Evaluator pairs predictions on these IDs.
 
 ## Evaluation Metric
 
 **Pearson Correlation Coefficient (r)**
 
-Calculates the correlation between forward sequence track predictions and their reverse complement track predictions. Final Pearson correlation is reported as the mean of the calculated correlations for each sequence and reverse complement pair.
+Each forward sequence's track is paired with its reverse complement's track (matched by ID, forward ID + `_RC`). The RC track is reversed so it lines up position by position with the forward track, a Pearson r is calculated for each of the 450 pairs, and the reported value is the mean of these correlations. Tracks are compared exactly as returned by the Predictor.
+
+## Scoring and NaN policy
+
+A pair in which either track has zero variance contributes 0.0 to the mean.
+
+The value is written as `NaN` if the task returned an error, any prediction is missing, any sequence is missing its forward or RC partner, any track is non-numeric, not one-dimensional or contains NaN, or a forward track and its RC track differ in length. If scoring itself raises an error, a `NaN` row is still written, with `predictor_name` set to `UnknownPredictor`.
+
+No row is written at all if the Predictor does not return HTTP 200, or if a task (other than one that returned an error) has a different number of predictions from the number of sequences sent. The raw response is still saved.
 
 ## Directory Structure
 
 ```
 Consistency_evaluator_track/
-├── config.py                           # Configuration settings
+├── README.md                            # This file
+├── config.py                            # Configuration settings
 ├── consistency_evaluator_RestAPI.py     # Main evaluator script
 ├── data_loader.py                       # Input data loading and validation
 ├── evaluator_content_handler.py         # API communication logic
 ├── evaluator_metrics_calculator.py      # Metrics computation
-├── evaluator.def                        # Apptainer container definition
-├── evaluator_data/
-│   └── all_consistency_data.csv        # Input sequences
-└── README.md                            # This file
+├── consistency_track_evaluator.def      # Apptainer container definition
+└── evaluator_data/                      # Input data (identical to Consistency_evaluator_point/evaluator_data/)
+    ├── README.md                        # Points to the point Evaluator's data README
+    ├── all_consistency_data.csv         # The 900 input sequences (required to run)
+    ├── sequence_design.py               # How the input sequences were generated
+    ├── ENCFF121CAA.bed                  # Source iPSC ATAC-seq peaks
+    ├── sequences.fasta                  # 150 extracted 100 kb sequences
+    ├── mononucleotide_shuffled.fa       # Biasaway mononucleotide-shuffled sequences
+    └── dinucleotide_shuffled.fa         # Biasaway dinucleotide-shuffled sequences
 ```
 
 
